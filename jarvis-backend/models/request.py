@@ -10,8 +10,8 @@ class QueryRequest:
     text: str
     user_id: str = "unknown"
     device: str = "unknown"
-    ai_providers: List[str] = None
-    include_audio: bool = True
+    ai_providers: Optional[List[str]] = None
+    include_audio: bool = False
     language: str = "en-US"
     
     def __post_init__(self):
@@ -19,4 +19,4 @@ class QueryRequest:
         if not self.text:
             raise ValueError("text field is required")
         if self.ai_providers is None:
-            self.ai_providers = ["chatgpt", "claude"]
+            self.ai_providers = ["chatgpt"]

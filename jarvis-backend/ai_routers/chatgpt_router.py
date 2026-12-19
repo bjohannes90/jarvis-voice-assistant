@@ -5,9 +5,9 @@ import os
 from typing import Dict, Any
 
 try:
-    import openai
+    from openai import OpenAI
 except ImportError:
-    openai = None
+    OpenAI = None
 
 logger = logging.getLogger(__name__)
 
@@ -18,14 +18,15 @@ class ChatGPTRouter:
     def __init__(self):
         """Initialize ChatGPT router."""
         self.api_key = os.getenv('OPENAI_API_KEY')
-        self.model = os.getenv('OPENAI_MODEL', 'gpt-4-turbo')
-        
-        if not self.api_key:
-            logger.warning("OpenAI API key not configured")
+        self.model = os.getenv('OPENAI_MODEL', '').strip()
+
+        if not self.api_key or not self.model or OpenAI is None:
+            self.client = None
+            logger.warning("OpenAI provider requires API key, model, and SDK")
             self.available = False
         else:
             self.available = True
-            openai.api_key = self.api_key
+            self.client = OpenAI(api_key=self.api_key)
 
     def query(self, text: str) -> Dict[str, Any]:
         """Query ChatGPT.
@@ -40,7 +41,7 @@ class ChatGPTRouter:
             raise Exception("OpenAI API not configured")
         
         try:
-            response = openai.ChatCompletion.create(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {
@@ -56,16 +57,16 @@ class ChatGPTRouter:
                 max_tokens=500
             )
             
-            message = response['choices'][0]['message']['content']
+            message = response.choices[0].message.content
+            if not message:
+                raise ValueError("OpenAI returned an empty response")
             
             return {
                 'text': message,
-                'confidence': 0.95,
-                'quality_score': 0.9,
                 'model': self.model,
-                'tokens_used': response['usage']['total_tokens']
+                'tokens_used': response.usage.total_tokens if response.usage else 0
             }
         
         except Exception as e:
-            logger.error(f"ChatGPT query failed: {str(e)}")
+            logger.exception("ChatGPT query failed")
             raise

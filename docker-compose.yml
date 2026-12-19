@@ -12,11 +12,13 @@ services:
       - FLASK_APP=app.py
       - FLASK_ENV=production
       - DEBUG=false
+      - CONFIRMATION_DB_PATH=/data/confirmations.sqlite3
     env_file:
       - .env
     volumes:
       - ./jarvis-backend:/app
       - jarvis-logs:/app/logs
+      - jarvis-data:/data
     depends_on:
       - redis
     networks:
@@ -32,8 +34,6 @@ services:
   redis:
     image: redis:7-alpine
     container_name: jarvis-redis
-    ports:
-      - "6379:6379"
     volumes:
       - redis-data:/data
     networks:
@@ -82,6 +82,7 @@ services:
 
 volumes:
   jarvis-logs:
+  jarvis-data:
   redis-data:
   postgres-data:
 
