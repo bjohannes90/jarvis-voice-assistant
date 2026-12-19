@@ -14,11 +14,12 @@ class GrokRouter:
     def __init__(self):
         """Initialize Grok router."""
         self.api_key = os.getenv('GROK_API_KEY')
-        self.model = os.getenv('GROK_MODEL', 'grok-2')
-        self.api_url = "https://api.x.ai/openai/v1"
+        self.model = os.getenv('GROK_MODEL', '').strip()
+        self.api_url = os.getenv('GROK_API_URL', 'https://api.x.ai/v1').rstrip('/')
+        self.timeout = float(os.getenv('API_TIMEOUT', '30'))
         
-        if not self.api_key:
-            logger.warning("Grok API key not configured")
+        if not self.api_key or not self.model:
+            logger.warning("xAI provider requires API key and model")
             self.available = False
         else:
             self.available = True
@@ -61,22 +62,22 @@ class GrokRouter:
                 f"{self.api_url}/chat/completions",
                 headers=headers,
                 json=payload,
-                timeout=30
+                timeout=self.timeout
             )
             
             response.raise_for_status()
             data = response.json()
             
             message = data['choices'][0]['message']['content']
+            if not message:
+                raise ValueError("xAI returned an empty response")
             
             return {
                 'text': message,
-                'confidence': 0.90,
-                'quality_score': 0.88,
                 'model': self.model,
                 'tokens_used': data.get('usage', {}).get('total_tokens', 0)
             }
         
         except Exception as e:
-            logger.error(f"Grok query failed: {str(e)}")
+            logger.exception("Grok query failed")
             raise

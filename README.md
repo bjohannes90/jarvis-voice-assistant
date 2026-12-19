@@ -1,226 +1,95 @@
 # Jarvis Voice Assistant
 
-A unified AI voice assistant for Home Assistant that integrates ChatGPT, Claude, and Grok with a Jarvis-style voice. Works seamlessly across Nest Hub Max, Echo Show, and Home Assistant Companion App.
+**Status: legacy integration prototype; not a deployed or production JARVIS
+runtime.** JARVIS Core and its Home Assistant engineering layer are canonical.
+This repository is being selectively reconciled; do not assume files here are
+installed in Home Assistant.
 
-## Features
+## What is actually in this repository
 
-- 🎤 **Multi-Platform Support**: Nest Hub Max, Echo Show, Home Assistant app
-- 🤖 **Multi-AI Backend**: ChatGPT, Claude, Grok unified into one response
-- 🎵 **Jarvis Voice**: High-quality TTS with British accent (ElevenLabs)
-- 🏠 **Home Assistant Native**: Custom integration with full HA integration
-- 🔒 **Privacy First**: Optional local-only processing
-- 📱 **Phone Support**: Works via Home Assistant Companion app
+- A Flask backend with configurable OpenAI, Anthropic, and xAI provider clients.
+- Optional text-to-speech adapters and experimental plugins/storage modules.
+- A Home Assistant REST connector restricted to an explicit entity read allowlist
+  and fixed `script.jarvis_*` guarded-script allowlist.
+- Docker Compose configuration for the backend and optional supporting services.
 
-## Architecture
+This checkout does **not** contain the advertised Home Assistant custom component,
+Alexa skill, or Google Action. No provider credentials, Home Assistant connection,
+device state, or deployment is included or verified here.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    JARVIS Backend (Python/Node.js)          │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │   ChatGPT    │  │    Claude    │  │     Grok     │      │
-│  └──────────────┘  └──────────────┘  └──────────────┘      │
-│         │                 │                 │               │
-│         └─────────────────┴─────────────────┘               │
-│                      │                                       │
-│              ┌───────▼────────┐                             │
-│              │  LLM Router    │                             │
-│              │  (Pick best)   │                             │
-│              └───────┬────────┘                             │
-│                      │                                       │
-│         ┌────────────┼────────────┐                         │
-│         ▼            ▼            ▼                         │
-│  ┌────────────┐ ┌──────────┐ ┌──────────┐                  │
-│  │ElevenLabs  │ │ Azure TTS│ │Google TTS│                  │
-│  │ (Jarvis)   │ │ (Jarvis) │ │ (Jarvis) │                  │
-│  └────────────┘ └──────────┘ └──────────┘                  │
-│         │            │            │                         │
-└─────────┼────────────┼────────────┼───────────────────────┘
-          │            │            │
-          ▼            ▼            ▼
-   ┌─────────────┬──────────────┬──────────────┐
-   │  Nest Hub   │  Echo Show   │  Phone App   │
-   │   Max       │              │ (HA Companion)
-   └─────────────┴──────────────┴──────────────┘
-```
+## Provider routing
 
-## Quick Start
+The backend calls only the providers explicitly selected in `ai_providers`.
+`AI_DEFAULT_PROVIDERS` defaults to one provider. `AI_SELECTION_STRATEGY` supports:
 
-### Prerequisites
+- `best` (compatibility name): query all selected providers concurrently, then
+  choose the first successful provider in the requested order; it does not score
+  model quality.
+- `first`: try providers in order until one succeeds.
+- `all`: query selected providers concurrently and return each response.
+- `consensus` remains a compatibility alias for `all`; it does not mean the
+  models agreed.
 
-- Home Assistant 2024.1+
-- Python 3.10+
-- API Keys:
-  - OpenAI (ChatGPT)
-  - Anthropic (Claude)
-  - xAI (Grok)
-  - ElevenLabs (for Jarvis voice)
-  - Google Cloud (for Nest Hub Max)
-  - Amazon (for Echo Show Alexa Skill)
+Set current model IDs supported by your provider accounts in `.env`; model names
+are intentionally not guessed or hard-coded. Provider API keys belong only in
+your local `.env` or a secret manager.
 
-### Installation
+## Home Assistant access boundary
 
-1. **Clone the repository**
+Home Assistant reads are limited to entity IDs in `HA_READ_ENTITY_ALLOWLIST`.
+Writes are limited to the fixed guarded script names in
+[`orchestration/systems/home-assistant/contracts/guarded-scripts.md`](https://github.com/bjohannes90/Jarvis-HA-AI-Integration/blob/main/orchestration/systems/home-assistant/contracts/guarded-scripts.md).
+The backend does not accept arbitrary entity IDs, service names, or model-generated
+actions. Scripts must also be listed in `HA_ALLOWED_SCRIPTS`; high-consequence
+scripts first return a one-time, short-lived confirmation request, then require
+the exact user-visible phrase and a separate `JARVIS_CONFIRMATION_KEY`.
+Temperature scripts require explicit lower and upper bounds. An API response
+reports that a script was **triggered**, not that its physical effect was
+independently verified.
+
+The script definitions and Assist/MCP exposure policy must be reviewed and
+configured in Home Assistant separately. This repository does not include a
+voice/UI confirmation client; do not make high-consequence confirmation
+credentials available to AI models or their tools. It does not deploy HA scripts.
+Keep Home Assistant tokens and confirmation credentials out of Git.
+
+## Local setup
+
+1. Copy `.env.example` to `.env`.
+2. Set `API_KEY` to a long random value, set the provider API keys and current
+   model IDs, then keep `.env` private.
+3. If connecting to Home Assistant, set its URL/token and populate the read and
+   script allowlists only after reviewing the corresponding live HA exposure and
+   guarded scripts. Leave the allowlists empty to disable HA access.
+4. Start the backend:
+
    ```bash
-   git clone https://github.com/bjohannes90/jarvis-voice-assistant.git
-   cd jarvis-voice-assistant
+   docker compose up --build -d
    ```
 
-2. **Set up Home Assistant integration**
+5. Check health and submit an authenticated text query:
+
    ```bash
-   # Copy custom integration to Home Assistant
-   cp -r homeassistant/custom_components/jarvis_assistant ~/.homeassistant/custom_components/
+   curl http://localhost:5000/health
+   curl -X POST http://localhost:5000/api/query \
+     -H "X-API-Key: $API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"text":"Hello Jarvis","ai_providers":["chatgpt"],"include_audio":false}'
    ```
 
-3. **Deploy backend service**
-   ```bash
-   cd jarvis-backend
-   pip install -r requirements.txt
-   cp .env.example .env
-   # Edit .env with your API keys
-   python app.py
-   ```
+`/health` is intentionally unauthenticated; all `/api/*` routes require
+`X-API-Key`. Bind or firewall the service to a trusted local network. Do not
+publish it directly to the internet.
 
-4. **Configure Home Assistant**
-   - Add to `configuration.yaml`:
-   ```yaml
-   jarvis_assistant:
-     backend_url: "http://localhost:5000"
-     tts_provider: "elevenlabs"  # or azure, google
-     language: "en-US"
-   ```
+## API
 
-5. **Deploy Alexa Skill** (for Echo Show)
-   ```bash
-   cd alexa-jarvis-skill
-   npm install
-   # Follow AWS Lambda deployment guide
-   ```
+See [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) for request and response
+formats. The normal entry point is `/api/query`; `app_orchestrated.py` provides
+an optional query route, but raw `/api/multi-action` execution is disabled.
 
-6. **Deploy Google Action** (for Nest Hub Max)
-   - Use `google-action-config/`
-   - Deploy to Google Actions Console
+## Project status and setup details
 
-## Configuration
-
-See [CONFIGURATION.md](./CONFIGURATION.md) for detailed setup instructions.
-
-## Directory Structure
-
-```
-jarvis-voice-assistant/
-├── README.md
-├── CONFIGURATION.md
-├── docker-compose.yml
-├── .env.example
-│
-├── homeassistant/
-│   └── custom_components/jarvis_assistant/
-│       ├── __init__.py
-│       ├── manifest.json
-│       ├── services.yaml
-│       ├── services/
-│       │   ├── multi_ai_router.py
-│       │   ├── jarvis_voice.py
-│       │   └── webhook_handler.py
-│       └── strings.json
-│
-├── jarvis-backend/
-│   ├── app.py
-│   ├── requirements.txt
-│   ├── .env.example
-│   ├── ai_routers/
-│   │   ├── __init__.py
-│   │   ├── chatgpt_router.py
-│   │   ├── claude_router.py
-│   │   └── grok_router.py
-│   ├── tts/
-│   │   ├── __init__.py
-│   │   ├── elevenlabs_tts.py
-│   │   ├── azure_tts.py
-│   │   └── google_tts.py
-│   ├── models/
-│   │   └── request.py
-│   └── utils/
-│       └── logger.py
-│
-├── alexa-jarvis-skill/
-│   ├── lambda/
-│   │   ├── index.js
-│   │   └── package.json
-│   ├── skill.json
-│   └── README.md
-│
-├── google-action-config/
-│   ├── settings.yaml
-│   ├── webhook_config.json
-│   └── README.md
-│
-└── docs/
-    ├── SETUP_GUIDE.md
-    ├── API_REFERENCE.md
-    └── TROUBLESHOOTING.md
-```
-
-## API Reference
-
-### Backend Endpoint
-
-**POST** `/api/query`
-
-Request:
-```json
-{
-  "text": "What's the weather like?",
-  "user_id": "user_123",
-  "device": "nest_hub_max",
-  "ai_providers": ["chatgpt", "claude", "grok"]
-}
-```
-
-Response:
-```json
-{
-  "response": "The weather is partly cloudy with a high of 72 degrees.",
-  "provider": "claude",
-  "confidence": 0.95,
-  "audio_url": "https://..../audio.mp3"
-}
-```
-
-## Home Assistant Integration
-
-Once installed, use the `call_service` action:
-
-```yaml
-service: jarvis_assistant.query
-data:
-  text: "Set the living room lights to 50 percent"
-  device: "nest_hub_max"
-```
-
-## Troubleshooting
-
-See [TROUBLESHOOTING.md](./docs/TROUBLESHOOTING.md) for common issues.
-
-## Contributing
-
-Contributions welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Submit a pull request
-
-## License
-
-MIT License - See LICENSE file for details
-
-## Support
-
-For issues and questions:
-- GitHub Issues: https://github.com/bjohannes90/jarvis-voice-assistant/issues
-- Home Assistant Community: https://community.home-assistant.io/
-
-## Credits
-
-- Built on [Home Assistant](https://www.home-assistant.io/)
-- Integrations: [hass-nabucasa](https://github.com/NabuCasa/hass-nabucasa), [Google Local SDK](https://github.com/NabuCasa/home-assistant-google-assistant-local-sdk)
-- Voice: [ElevenLabs](https://elevenlabs.io/), [Azure Speech Services](https://azure.microsoft.com/en-us/products/ai-services/text-to-speech/)
+- [`PROJECT_STATUS.md`](PROJECT_STATUS.md) — verified implementation and gaps.
+- [`CONFIGURATION.md`](CONFIGURATION.md) — environment and guarded HA setup.
+- [`SETUP_GUIDE.md`](SETUP_GUIDE.md) — local backend setup only.
+- [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — supported checks.
