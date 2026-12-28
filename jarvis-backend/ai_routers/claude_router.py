@@ -17,15 +17,21 @@ class ClaudeRouter:
 
     def __init__(self):
         """Initialize Claude router."""
-        self.api_key = os.getenv('ANTHROPIC_API_KEY')
-        self.model = os.getenv('ANTHROPIC_MODEL', 'claude-3-opus-20240229')
-        
-        if not self.api_key:
-            logger.warning("Anthropic API key not configured")
-            self.available = False
-        else:
-            self.available = True
+        self.api_key = os.getenv('ANTHROPIC_API_KEY', '').strip()
+        self.model = os.getenv('ANTHROPIC_MODEL', '').strip()
+        self.available = False
+        self.client = None
+        if not self.api_key or not self.model or Anthropic is None:
+            logger.warning("Anthropic provider requires API key, model, and SDK")
+            return
+
+        try:
             self.client = Anthropic(api_key=self.api_key)
+        except Exception as exc:
+            # Keep unrelated providers available. SDK errors can include secrets.
+            logger.warning("Anthropic client unavailable (%s)", type(exc).__name__)
+            return
+        self.available = True
 
     def query(self, text: str) -> Dict[str, Any]:
         """Query Claude.
@@ -52,16 +58,19 @@ class ClaudeRouter:
                 ]
             )
             
-            response_text = message.content[0].text
+            response_text = next(
+                (block.text for block in message.content if getattr(block, 'type', None) == 'text'),
+                None,
+            )
+            if not response_text:
+                raise ValueError("Anthropic returned no text content")
             
             return {
                 'text': response_text,
-                'confidence': 0.95,
-                'quality_score': 0.92,
                 'model': self.model,
                 'tokens_used': message.usage.input_tokens + message.usage.output_tokens
             }
         
         except Exception as e:
-            logger.error(f"Claude query failed: {str(e)}")
+            logger.warning("Claude query failed")
             raise

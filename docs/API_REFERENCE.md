@@ -1,354 +1,135 @@
-# API Reference - Jarvis Voice Assistant
+# Backend API reference
 
-## Base URL
-
-```
-http://localhost:5000 (local)
-https://jarvis.yourdomain.com (production)
-```
+The backend is a legacy prototype. It is not a Home Assistant custom component
+and does not directly convert model text into HA service calls.
 
 ## Authentication
 
-All endpoints support optional API key authentication:
+All `/api/*` routes require `X-API-Key`, configured by `API_KEY`. If `API_KEY` is
+unset, API routes return `503`. `/health` is the only unauthenticated route.
+Configure exact browser origins using `CORS_ORIGINS`; CORS is not authentication.
 
-```bash
-X-API-Key: your-api-key
-```
+## Provider query
 
-## Orchestrated Query Endpoint
+### `POST /api/query`
 
-### POST `/api/query-orchestrated`
-
-Executes a query using conglomerated AI with full multitasking support.
-
-**Request:**
-```json
-{
-  "text": "Set the living room lights to 50% brightness and tell me the weather",
-  "user_id": "user_123",
-  "device": "nest_hub_max",
-  "ai_providers": ["chatgpt", "claude", "grok"]
-}
-```
-
-**Response:**
-```json
-{
-  "task_id": "task_a1b2c3d4",
-  "query": "Set the living room lights to 50% brightness and tell me the weather",
-  "response": "I've set the living room lights to 50% brightness. The weather is partly cloudy with a high of 72 degrees.",
-  "voice_output": "I've set the living room lights to 50% brightness. The weather is partly cloudy with a high of 72 degrees.",
-  "execution_time": 2.34,
-  "actions_executed": [
-    {
-      "service": "light.turn_on",
-      "target": {"entity_id": "light.living_room"},
-      "data": {"brightness": 128},
-      "status": "success"
-    }
-  ],
-  "ai_contributors": [
-    {"provider": "chatgpt", "confidence": 0.95, "contribution": "primary_response"},
-    {"provider": "claude", "confidence": 0.92, "contribution": "consensus"},
-    {"provider": "grok", "confidence": 0.88, "contribution": "consensus"}
-  ],
-  "plugins_used": ["weather"],
-  "timestamp": "2026-07-21T17:55:00Z"
-}
-```
-
-## Multi-Action Endpoint
-
-### POST `/api/multi-action`
-
-Execute multiple actions simultaneously.
-
-**Request:**
-```json
-{
-  "actions": [
-    {"action": "light.turn_on", "entity": "light.living_room", "brightness": 255},
-    {"action": "climate.set_temperature", "entity": "climate.home", "temperature": 72},
-    {"action": "media_player.play", "entity": "media_player.speaker"}
-  ]
-}
-```
-
-**Response:**
-```json
-{
-  "task_id": "task_x1y2z3w4",
-  "actions_executed": [
-    {"service": "light.turn_on", "status": "success"},
-    {"service": "climate.set_temperature", "status": "success"},
-    {"service": "media_player.play", "status": "success"}
-  ],
-  "execution_time": 1.15
-}
-```
-
-## Home Assistant Entities Endpoint
-
-### GET `/api/ha-entities`
-
-Get all Home Assistant entities.
-
-**Response:**
-```json
-{
-  "entities": {
-    "light": [
-      {"entity_id": "light.living_room", "state": "on", "brightness": 255},
-      {"entity_id": "light.bedroom", "state": "off"}
-    ],
-    "climate": [
-      {"entity_id": "climate.home", "state": "heat", "current_temperature": 70}
-    ],
-    "lock": [
-      {"entity_id": "lock.front_door", "state": "locked"}
-    ]
-  },
-  "total": 5
-}
-```
-
-## Home Assistant Automations Endpoint
-
-### GET `/api/ha-automations`
-
-Get all Home Assistant automations.
-
-**Response:**
-```json
-{
-  "automations": [
-    {
-      "entity_id": "automation.morning_routine",
-      "state": "on",
-      "description": "Morning routine at 7 AM"
-    }
-  ],
-  "count": 1
-}
-```
-
-## Task Status Endpoint
-
-### GET `/api/task-status/{task_id}`
-
-Get status of a specific task.
-
-**Response:**
-```json
-{
-  "task_id": "task_a1b2c3d4",
-  "query": "Turn on the lights",
-  "response": "I've turned on the lights",
-  "status": "completed",
-  "execution_time": 0.85,
-  "timestamp": "2026-07-21T17:55:00Z"
-}
-```
-
-## Task History Endpoint
-
-### GET `/api/task-history?limit=10`
-
-Get recent task history.
-
-**Response:**
-```json
-{
-  "tasks": [
-    {"task_id": "task_a1b2c3d4", "query": "Turn on the lights", "response": "..."},
-    {"task_id": "task_b2c3d4e5", "query": "What's the weather?", "response": "..."}
-  ],
-  "count": 2
-}
-```
-
-## Available Plugins Endpoint
-
-### GET `/api/available-plugins`
-
-Get list of available plugins.
-
-**Response:**
-```json
-{
-  "plugins": ["weather", "calendar", "news", "spotify", "traffic"],
-  "count": 5
-}
-```
-
-## AI Status Endpoint
-
-### GET `/api/ai-status`
-
-Get status of all AI providers.
-
-**Response:**
-```json
-{
-  "providers": [
-    {"name": "ChatGPT", "status": "active"},
-    {"name": "Claude", "status": "active"},
-    {"name": "Grok", "status": "active"}
-  ],
-  "mode": "conglomeration-enabled"
-}
-```
-
-## Health Check Endpoint
-
-### GET `/health`
-
-Basic health check.
-
-**Response:**
-```json
-{
-  "status": "healthy",
-  "service": "Jarvis Voice Assistant Backend",
-  "version": "2.0",
-  "mode": "orchestrated-conglomeration",
-  "timestamp": "2026-07-21T17:55:00Z"
-}
-```
-
-## Error Responses
-
-### 400 Bad Request
-```json
-{"error": "Missing required field: text"}
-```
-
-### 404 Not Found
-```json
-{"error": "Endpoint not found"}
-```
-
-### 500 Internal Server Error
-```json
-{"error": "Internal server error"}
-```
-
-## Rate Limiting
-
-Default: 100 requests per minute per IP address.
-
-Headers:
-```
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 99
-X-RateLimit-Reset: 1626900000
-```
-
-## Webhook Integration
-
-### Home Assistant Service Call
-
-```yaml
-service: jarvis_assistant.query
-data:
-  text: "Tell me the weather"
-  device: "home_assistant"
-```
-
-### Alexa Intent Request
+Request:
 
 ```json
 {
-  "request": {
-    "type": "IntentRequest",
-    "intent": {
-      "name": "QueryIntent",
-      "slots": {
-        "query": {"value": "what is the weather"}
-      }
-    }
-  }
+  "text": "Summarize the current weather",
+  "ai_providers": ["chatgpt", "claude"],
+  "include_audio": false,
+  "device": "home_assistant"
 }
 ```
 
-### Google Actions Fulfillment
+`ai_providers` is optional and defaults to `AI_DEFAULT_PROVIDERS` (ChatGPT only by
+default). Provider names are `chatgpt`, `claude`, and `grok`. Model IDs and API
+keys are configured locally, not sent in requests.
+
+`AI_SELECTION_STRATEGY`:
+
+- `best` (compatibility alias `priority`): parallel-call selected providers and
+  choose the first successful result in request order. No quality score is
+  calculated.
+- `first`: try providers sequentially in request order and stop at first success.
+- `all` (legacy alias `consensus`): query selected providers concurrently and
+  return all successful answers; it does not assert agreement.
+
+Successful response (single provider):
 
 ```json
 {
-  "queryInput": {
-    "text": "turn on the lights"
-  },
-  "session": "projects/my-project/agent/sessions/session-id"
+  "response": "The response text.",
+  "provider": "chatgpt",
+  "providers_used": ["chatgpt"],
+  "selection_strategy": "priority",
+  "provider_errors": {},
+  "timestamp": "2026-12-19T20:00:00"
 }
 ```
 
-## Code Examples
+If a selected provider fails but another succeeds, `provider_errors` reports
+provider names and exception types without returning secret-bearing error text.
+If all selected providers fail, the API returns `502`.
 
-### Python
+## Provider status
 
-```python
-import requests
-import json
+### `GET /api/ai-providers`
 
-url = "http://localhost:5000/api/query-orchestrated"
-payload = {
-    "text": "Turn on the lights",
-    "user_id": "user_123",
-    "device": "nest_hub_max"
-}
+Returns each provider's configured availability. It does not make a test request
+to the provider or verify that a key/model is accepted by the external service.
 
-response = requests.post(url, json=payload)
-result = response.json()
-print(result['response'])
+## Home Assistant reads
+
+### `GET /api/ha-entities`
+
+Returns only IDs in `HA_READ_ENTITY_ALLOWLIST`. The endpoint never enumerates the
+entire Home Assistant state registry. Missing HA credentials return `503`.
+
+## Guarded Home Assistant scripts
+
+The backend accepts only a fixed set of script slugs from the JARVIS guarded
+script contract, and only if each slug is separately present in
+`HA_ALLOWED_SCRIPTS`. It does not accept a service name, arbitrary entity ID, or
+arbitrary script inputs.
+
+### `POST /api/ha/scripts/{script_name}`
+
+Request for a fixed no-input script:
+
+```json
+{}
 ```
 
-### JavaScript
+Temperature scripts accept only:
 
-```javascript
-const query = "Turn on the lights";
-
-fetch('http://localhost:5000/api/query-orchestrated', {
-  method: 'POST',
-  headers: {'Content-Type': 'application/json'},
-  body: JSON.stringify({
-    text: query,
-    user_id: 'user_123',
-    device: 'nest_hub_max'
-  })
-})
-.then(res => res.json())
-.then(data => console.log(data.response));
+```json
+{"inputs":{"temperature":70}}
 ```
 
-### cURL
+The value must be within the locally configured min/max bounds. Other scripts do
+not accept inputs.
 
-```bash
-curl -X POST http://localhost:5000/api/query-orchestrated \
-  -H "Content-Type: application/json" \
-  -d '{
-    "text": "Turn on the lights",
-    "user_id": "user_123",
-    "device": "nest_hub_max"
-  }'
+Low-risk requests return `202` with `"status":"triggered"`. This confirms that the
+HA service request returned successfully; it is **not** verification of final
+physical state.
+
+High-consequence scripts (house/Tesla unlock, Tesla start/access, Homelink, siren)
+return `202` with a human-readable `confirmation_prompt` and a short-lived,
+one-time `confirmation_id`. No HA script runs at this stage.
+
+### `POST /api/ha/confirmations/{confirmation_id}`
+
+Requires the exact prompt returned by the first request and a separate
+`X-Jarvis-Confirmation` credential:
+
+```json
+{"confirmation_phrase":"Unlock the house now?"}
 ```
 
-## Webhooks
+The trusted client must present the prompt to the user and obtain explicit
+approval before making this call. Keep the confirmation credential outside AI
+prompts and tools. IDs expire (default 120 seconds; configurable from 1–600) and
+cannot be replayed. A confirmation is consumed before Home Assistant is called,
+so a failed HA call requires a new request and confirmation.
 
-Jarvis fires these events:
+## Optional orchestrated entry point
 
-- `jarvis_query_complete` - Query completed
-- `jarvis_action_executed` - Home Assistant action executed
-- `jarvis_error` - Error occurred
+When served as `app_orchestrated:app`, the same Flask app additionally exposes:
 
-## Limits
+- `POST /api/query-orchestrated` — provider query plus in-memory task history.
+- `POST /api/multi-action` — disabled; returns `410 Gone`.
+- `GET /api/task-status/{task_id}` and `GET /api/task-history?limit=10`.
+- `GET /api/ai-status`.
 
-- Max query length: 1000 characters
-- Max concurrent requests: 10
-- Max response time: 30 seconds
-- Max audio file size: 25MB
+These routes use the same API key middleware. They do not execute actions
+generated by AI responses.
 
-## Support
+## Health
 
-For API issues, see:
-- GitHub Issues: https://github.com/bjohannes90/jarvis-voice-assistant/issues
-- Documentation: https://github.com/bjohannes90/jarvis-voice-assistant/wiki
+### `GET /health`
+
+Returns backend process health only. It does not verify provider, TTS, or Home
+Assistant connectivity.
