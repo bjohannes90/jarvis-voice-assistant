@@ -17,16 +17,21 @@ class ChatGPTRouter:
 
     def __init__(self):
         """Initialize ChatGPT router."""
-        self.api_key = os.getenv('OPENAI_API_KEY')
+        self.api_key = os.getenv('OPENAI_API_KEY', '').strip()
         self.model = os.getenv('OPENAI_MODEL', '').strip()
-
+        self.available = False
+        self.client = None
         if not self.api_key or not self.model or OpenAI is None:
-            self.client = None
             logger.warning("OpenAI provider requires API key, model, and SDK")
-            self.available = False
-        else:
-            self.available = True
+            return
+
+        try:
             self.client = OpenAI(api_key=self.api_key)
+        except Exception as exc:
+            # Keep unrelated providers available. SDK errors can include secrets.
+            logger.warning("OpenAI client unavailable (%s)", type(exc).__name__)
+            return
+        self.available = True
 
     def query(self, text: str) -> Dict[str, Any]:
         """Query ChatGPT.
