@@ -6,7 +6,7 @@ import base64
 from typing import Optional
 
 try:
-    from elevenlabs import client, VoiceSettings
+    from elevenlabs import VoiceSettings
     from elevenlabs.client import ElevenLabs
 except ImportError:
     ElevenLabs = None
@@ -19,16 +19,22 @@ class ElevenLabsTTS:
 
     def __init__(self):
         """Initialize ElevenLabs client."""
-        self.api_key = os.getenv('ELEVENLABS_API_KEY')
+        self.api_key = os.getenv('ELEVENLABS_API_KEY', '').strip()
         self.voice_id = os.getenv('ELEVENLABS_VOICE_ID', 'JZ1eUVCV5j7hNrk26TSt')
         self.model = os.getenv('ELEVENLABS_MODEL', 'eleven_monolingual_v1')
-        
-        if not self.api_key:
-            logger.warning("ElevenLabs API key not configured")
-            self.available = False
-        else:
-            self.available = True
+        self.available = False
+        self.client = None
+        if not self.api_key or ElevenLabs is None:
+            logger.warning("ElevenLabs requires an API key and SDK")
+            return
+
+        try:
             self.client = ElevenLabs(api_key=self.api_key)
+        except Exception as exc:
+            # Keep unrelated providers available. SDK errors can include secrets.
+            logger.warning("ElevenLabs client unavailable (%s)", type(exc).__name__)
+            return
+        self.available = True
 
     def synthesize(self, text: str, language: str = 'en-US') -> str:
         """Synthesize text using ElevenLabs.
