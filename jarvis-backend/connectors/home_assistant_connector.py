@@ -96,10 +96,29 @@ class HomeAssistantConnector:
             urljoin(f'{self.ha_url}/', path.lstrip('/')),
             headers=self._headers(),
             timeout=self.timeout,
+            allow_redirects=False,
             **kwargs,
         )
+        if 300 <= response.status_code < 400:
+            raise RuntimeError("Home Assistant redirects are disabled")
         response.raise_for_status()
         return response.json()
+
+    def probe(self) -> str:
+        """Test HA API authentication without requesting states or executing services."""
+        if not self.ha_token:
+            return "unconfigured"
+        try:
+            data = self._request("GET", "/api/")
+            if isinstance(data, dict) and data.get("message") == "API running.":
+                return "reachable"
+            return "unexpected_response"
+        except requests.HTTPError as exc:
+            if exc.response is not None and exc.response.status_code in (401, 403):
+                return "access_denied"
+            return "unavailable"
+        except (requests.RequestException, RuntimeError, ValueError):
+            return "unavailable"
 
     def get_entity_state(self, entity_id: str) -> Dict[str, Any]:
         """Return state only for an explicitly configured read entity."""
