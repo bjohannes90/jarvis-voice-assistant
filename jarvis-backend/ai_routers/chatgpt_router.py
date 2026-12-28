@@ -73,5 +73,5 @@ class ChatGPTRouter:
             }
         
         except Exception as e:
-            logger.exception("ChatGPT query failed")
+            logger.warning("ChatGPT query failed")
             raise

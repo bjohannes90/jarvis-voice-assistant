@@ -72,5 +72,5 @@ class ClaudeRouter:
             }
         
         except Exception as e:
-            logger.exception("Claude query failed")
+            logger.warning("Claude query failed")
             raise

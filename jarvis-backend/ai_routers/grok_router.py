@@ -79,5 +79,5 @@ class GrokRouter:
             }
         
         except Exception as e:
-            logger.exception("Grok query failed")
+            logger.warning("Grok query failed")
             raise
