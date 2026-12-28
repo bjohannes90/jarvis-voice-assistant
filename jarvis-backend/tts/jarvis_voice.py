@@ -1,13 +1,11 @@
 """Jarvis Voice TTS Manager."""
 
-import logging
 import os
 from typing import Optional
 from .elevenlabs_tts import ElevenLabsTTS
 from .azure_tts import AzureTTS
 from .google_tts import GoogleTTS
 
-logger = logging.getLogger(__name__)
 
 
 class JarvisVoice:
@@ -33,22 +31,8 @@ class JarvisVoice:
         Returns:
             URL to audio file or base64 encoded audio
         """
-        provider_name = provider or self.default_provider
-        
-        if provider_name not in self.providers:
-            logger.warning(f"Unknown provider: {provider_name}, using default")
-            provider_name = self.default_provider
-        
-        try:
-            provider_instance = self.providers[provider_name]
-            return provider_instance.synthesize(text, language)
-        except Exception as e:
-            logger.error(f"TTS synthesis failed: {str(e)}")
-            # Fall back to another provider
-            for fallback_provider in ['elevenlabs', 'azure', 'google']:
-                if fallback_provider != provider_name:
-                    try:
-                        return self.providers[fallback_provider].synthesize(text, language)
-                    except:
-                        continue
-            raise
+        name = self.default_provider if provider is None else provider
+        if not isinstance(name, str) or name not in self.providers:
+            raise ValueError("Unknown TTS provider")
+        # Never resend private text to a different provider on failure.
+        return self.providers[name].synthesize(text, language)

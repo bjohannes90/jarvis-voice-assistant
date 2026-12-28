@@ -68,5 +68,5 @@ class ElevenLabsTTS:
             return f"data:audio/mp3;base64,{audio_b64}"
         
         except Exception as e:
-            logger.error(f"ElevenLabs synthesis failed: {str(e)}")
+            logger.warning("Speech synthesis failed (%s)", type(e).__name__)
             raise

@@ -22,7 +22,7 @@ class AzureTTS:
         self.region = os.getenv('AZURE_SPEECH_REGION', 'eastus')
         self.voice_name = os.getenv('AZURE_VOICE_NAME', 'en-US-AriaNeural')
         
-        if not self.api_key:
+        if not self.api_key or speechsdk is None:
             logger.warning("Azure Speech Services not configured")
             self.available = False
         else:
@@ -66,5 +66,5 @@ class AzureTTS:
                 raise Exception(f"Azure TTS failed: {result.reason}")
         
         except Exception as e:
-            logger.error(f"Azure TTS synthesis failed: {str(e)}")
+            logger.warning("Speech synthesis failed (%s)", type(e).__name__)
             raise

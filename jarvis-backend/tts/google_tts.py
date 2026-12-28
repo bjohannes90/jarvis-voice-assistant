@@ -20,12 +20,16 @@ class GoogleTTS:
         """Initialize Google Cloud TTS."""
         self.credentials_path = os.getenv('GOOGLE_APPLICATION_CREDENTIALS')
         
-        if not self.credentials_path or not os.path.exists(self.credentials_path):
+        if texttospeech is None or not self.credentials_path or not os.path.exists(self.credentials_path):
             logger.warning("Google Cloud credentials not configured")
             self.available = False
         else:
-            self.available = True
-            self.client = texttospeech.TextToSpeechClient()
+            try:
+                self.client = texttospeech.TextToSpeechClient()
+                self.available = True
+            except Exception as exc:
+                self.available = False
+                logger.warning("Google TTS client unavailable (%s)", type(exc).__name__)
 
     def synthesize(self, text: str, language: str = 'en-US') -> str:
         """Synthesize text using Google Cloud TTS.
@@ -62,5 +66,5 @@ class GoogleTTS:
             return f"data:audio/mp3;base64,{audio_b64}"
         
         except Exception as e:
-            logger.error(f"Google TTS synthesis failed: {str(e)}")
+            logger.warning("Speech synthesis failed (%s)", type(e).__name__)
             raise
